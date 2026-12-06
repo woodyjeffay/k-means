@@ -1,25 +1,14 @@
-from itertools import permutations
+"""k-means clustering, written from scratch with numpy."""
 
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_iris
-
-
-def load_iris_data():
-    """Iris: 150 flowers x 4 measurements, plus the true species (0, 1, 2) for checking."""
-    iris = load_iris()
-    return iris.data, iris.target, iris.feature_names, iris.target_names
-
-
-def standardise(data):
-    """Give every feature mean 0 and standard deviation 1, so no feature dominates the distance."""
-    return (data - data.mean(axis=0)) / data.std(axis=0)
 
 
 class KMeans:
     def __init__(self, K, max_steps=100, n_init=10):
-        self.K = K
-        self.max_steps = max_steps
+        """Initialise the variables"""
+        self.K = K # number of centroids to initialise
+        self.max_steps = max_steps # how many times to recalc the centroids
         self.n_init = n_init   # number of random restarts; the run with the lowest inertia is kept
         self.centroids = None  # (K, D), set by fit
         self.labels = None     # (N,), closest centroid per training point, set by fit
@@ -27,7 +16,6 @@ class KMeans:
 
     def _init_centroids(self, data):
         # pick K distinct data points as the starting centroids
-        # works for any number of dimensions and any scale, and every centroid starts next to real data
         idx = np.random.choice(len(data), self.K, replace=False)
         return data[idx].astype(float)
 
@@ -41,7 +29,7 @@ class KMeans:
         # norm computes Euclidean distance along axis 2 (D dimension)
         # final answer, dists, has shape (N, K)
         dists = np.linalg.norm(data[:, None, :] - self.centroids[None, :, :], axis=2)
-        # index of the closest centroid per point
+        # return the index of the closest centroid per point
         return dists.argmin(axis=1)
 
     def fit(self, data):
@@ -73,7 +61,7 @@ class KMeans:
                     # if group exists, re-centre on the mean
                     self.centroids[j] = group.mean(axis=0)
                 else:
-                    # if not, reinitalise centroid at random location
+                    # if not, reinitialise centroid at random location
                     self.centroids[j] = data[np.random.randint(len(data))]
         # once looped through n steps, store the closest centroid per point
         self.labels = labels
@@ -89,7 +77,7 @@ class KMeans:
         """Mean silhouette score in [-1, 1] (higher = better separated). Undefined for K = 1."""
         # s(i) = (b(i) - a(i)) / max(a(i), b(i))
         # where a(i) is the mean distance to the other points in its own cluster (how well it fits where it is)
-        # and b(i) s the mean distance to the points in the nearest other cluster (how close it is to its best alternative)
+        # and b(i) is the mean distance to the points in the nearest other cluster (how close it is to its best alternative)
         if self.K < 2:
             return np.nan
         data, labels = self.data, self.labels
@@ -123,57 +111,3 @@ class KMeans:
         plt.title(f"k-means, K={self.K}")
         plt.savefig(filename or f'{self.K}_figure.png')
         plt.close()
-
-
-def compare_to_truth(labels, truth, class_names):
-    """Print how many flowers of each true species landed in each cluster."""
-    K = labels.max() + 1
-    print("\n" + "species".ljust(12) + "".join(f"cluster {j}".rjust(11) for j in range(K)))
-    for c, name in enumerate(class_names):
-        counts = [np.sum((truth == c) & (labels == j)) for j in range(K)]
-        print(name.ljust(12) + "".join(str(n).rjust(11) for n in counts))
-
-
-def accuracy(labels, truth):
-    """Fraction of points clustered correctly, plus how many that is.
-
-    Cluster numbers are arbitrary (cluster 0 needn't be species 0), so try every
-    one-to-one pairing of clusters with species and keep the one that gets the most right.
-    Needs K <= number of species.
-    """
-    K = int(labels.max()) + 1
-    n_classes = int(truth.max()) + 1
-    best = 0
-    for species_for_cluster in permutations(range(n_classes), K):
-        # species_for_cluster[j] is the species cluster j stands for
-        predicted = np.array(species_for_cluster)[labels]
-        best = max(best, np.sum(predicted == truth))
-    return best / len(truth), best
-
-
-def main():
-    raw, species, feature_names, species_names = load_iris_data()
-    data = standardise(raw)
-
-    K = 3
-    model = KMeans(K).fit(data)
-
-    # clustering uses all 4 features, but 4D data can't be drawn directly, so show the same
-    # clusters in two 2D views: petals (columns 2, 3), which separate the species best,
-    # and sepals (columns 0, 1). PCA would be the general way to do this.
-    for cols, filename in [((2, 3), f"{K}_figure.png"), ((0, 1), f"{K}_figure_sepal.png")]:
-        axis_labels = [f"{feature_names[c]} (standardised)" for c in cols]
-        model.plot(cols, axis_labels, filename)
-
-    # there are 3 real species, so check how well K=3 recovers them
-    compare_to_truth(model.labels, species, species_names)
-    acc, correct = accuracy(model.labels, species)
-
-    print(f"\nresults for K={K}")
-    print(f"  accuracy:   {correct}/{len(species)} flowers clustered correctly ({acc:.1%})")
-    print(f"  silhouette: {model.silhouette():.3f}  (-1 to 1, higher = better separated clusters)")
-    print(f"  inertia:    {model.inertia():.1f}  (sum of squared distances to centroids, lower = tighter)")
-
-
-if __name__ == "__main__":
-    main()

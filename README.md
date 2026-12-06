@@ -1,35 +1,76 @@
-# k-means clustering
+# k-means
 
-k-means clustering is an unsupervised algorithm that splits unlabelled data into k groups.
+k-means clustering and PCA written from scratch with numpy, tested on scikit-learn's iris and wine datasets.
 
-Every point belongs to the group of its nearest centroid.
+## k-means
 
-The aim is to choose centroids that minimise the total squared distance from each point to its centroid.
+k-means splits unlabelled data into k groups. Every point belongs to the group of its nearest centroid, and the aim is to choose centroids that minimise the total squared distance from each point to its centroid.
 
-I imported scikit-learn's iris dataset.
+1. Standardise the data (mean 0, standard deviation 1 for every measurement)
+2. Pick k random points as the starting centroids
+3. Assign every point to its closest centroid
+4. Move each centroid to the mean of the points assigned to it
+5. Repeat steps 3–4 until the assignments stop changing or you hit the step limit
+6. Run steps 2–5 several times from different random starts and keep the run with the lowest inertia
 
-It has four measurements (sepal length, sepal width, petal length, petal width) for 150 flowers from three species of iris: setosa, versicolor and virginica.
+## PCA
 
-I cluster the flowers using the measurements, hopefully grouping the three species.
+PCA finds the directions (principal components) that capture the most variance in the data. I compute the covariance matrix of the standardised data, take its eigenvectors, sort them by eigenvalue and project the data onto the first few. This lets me draw 13-dimensional data in 2D.
 
-Step 1. Standardise the data (mean 0, standard deviation 1 for every measurement)
-Step 2. Pick 3 random points as the starting centroids
-Step 3. Assign every point to its closest centroid
-Step 4. Calculate the mean of the points in each group
-Step 5. Move each group's centroid to that mean
-Step 6. Return to step 3 until the assignments stop changing or you hit your step count
-Step 7. run steps 2–6 n times with different random starting points and keep the run with the lowest error
+## Measuring the clusters
 
-Once done, I see this:
+- **Accuracy**: the share of points clustered with their true class. Cluster numbers are arbitrary, so I try every pairing of clusters with classes and keep the best.
+- **Inertia**: the sum of squared distances from each point to its centroid. Lower is tighter.
+- **Silhouette**: s(i) = (b(i) − a(i)) / max(a(i), b(i)), where a(i) is the mean distance to the rest of its own cluster and b(i) is the mean distance to the nearest other cluster. Near 1 means it's in the right cluster, 0 means it's on the boundary, near −1 means it's probably in the wrong one.
 
-![Clusters by petal length and width](3_figure.png "Petals")
+## Results
 
-![Clusters by sepal length and width](3_figure_sepal.png "Sepals")
+| Data | Accuracy | Silhouette |
+|---|---|---|
+| Iris, 4 measurements | 125/150 (83.3%) | 0.460 |
+| Wine, 13 measurements | 172/178 (96.6%) | 0.285 |
+| Wine, first 2 principal components | 172/178 (96.6%) | 0.560 |
 
-I can measure how good the clustering is.
+Silhouette is measured in whatever space the clustering ran in, so the two wine rows aren't directly comparable.
 
-Firstly, the accuracy: how many flowers were clustered with their own species? Around 83.3% of them.
+### Iris
 
-Secondly, the inertia: the sum of squared distances from each point to its centroid, in standardised units across all four measurements. I find the inertia to be 139.8.
+Setosa separates cleanly. Versicolor and virginica overlap, which is where all the mistakes are.
 
-Thirdly, the silhouette: s(i) = (b(i) − a(i)) / max(a(i), b(i)), where a(i) is the mean distance to the other points in its own cluster (how well it fits where it is), and b(i) is the mean distance to the points in the nearest other cluster (how close it is to its best alternative). Near 1 means its likely in the right cluster, 0 means it's on the boundary, and near -1 means it's probably in the wrong cluster. I find the mean silhoutte over all points is 0.460. Not bad.
+![Iris clusters by petal length and width](figures/iris_petals.png)
+
+### Wine
+
+The first two principal components keep 55% of the variance.
+
+![Explained variance per principal component](figures/wine_explained_variance.png)
+
+Plotted against those two components, the three regions already form three groups:
+
+![Wines on PC1 and PC2, coloured by true region](figures/wine_pc1_pc2.png)
+
+k-means on just those two components does as well as k-means on all 13 measurements:
+
+![k-means clusters on PC1 and PC2](figures/wine_kmeans_pca.png)
+
+## Layout
+
+```
+kmeans/      the library: KMeans, PCA, standardise, accuracy, dataset loaders
+examples/    the experiments above, plus a step-by-step PCA walkthrough on toy data
+figures/     output plots
+tests/       a few sanity checks
+```
+
+## Running it
+
+```
+pip install -r requirements.txt
+python3 -m examples.iris_kmeans
+python3 -m examples.wine_kmeans
+python3 -m examples.wine_pca_kmeans
+python3 -m examples.pca_toy
+python3 -m pytest
+```
+
+Run these from the repo root. Plots are saved to `figures/`.
